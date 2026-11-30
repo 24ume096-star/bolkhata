@@ -49,7 +49,20 @@
   if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
   // ElevenLabs voice (via /api/tts) with browser speech as fallback.
-  let elevenReady = false, currentAudio = null, speakSeq = 0;
+  // Phones only allow sound shortly after a tap, and our replies arrive seconds later
+  // (speech -> Sarvam -> ElevenLabs). So we unlock ONE audio element on the tap and
+  // play every reply through it; browser speech is warmed up the same way.
+  let elevenReady = false, currentAudio = null, speakSeq = 0, audioUnlocked = false, lastTts = '';
+  const SILENT = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  const player = new Audio();
+  player.setAttribute('playsinline', '');
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try { player.src = SILENT; const p = player.play(); if (p && p.catch) p.catch(() => { audioUnlocked = false; }); } catch (e) { audioUnlocked = false; }
+    try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* ignore */ }
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
   const ttsCache = new Map(); // text -> object URL (questions like "कितने रुपये?" repeat a lot)
   async function detectEleven() {
     try { const r = await fetch('/api/tts'); if (r.ok) elevenReady = !!(await r.json()).configured; } catch (e) { elevenReady = false; }
@@ -57,6 +70,7 @@
   function stopSpeech() {
     speakSeq++;
     if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    try { player.pause(); } catch (e) { /* ignore */ }
     if (window.speechSynthesis) speechSynthesis.cancel();
   }
   async function elevenAudio(text) {
@@ -75,21 +89,28 @@
 
   function speak(text, thenListen) {
     const listenAfter = () => { if (thenListen && db.settings.autoListen) setTimeout(startListening, 250); };
+    if (text) lastTts = text;
     if (!db.settings.speak || !text) { listenAfter(); return; }
     stopSpeech();
     const my = speakSeq;
     if (elevenReady && (db.settings.voice || 'eleven') === 'eleven') {
       elevenAudio(text).then((url) => {
         if (my !== speakSeq) return; // user started talking / something newer is speaking
-        const a = new Audio(url);
+        const a = player;
         currentAudio = a;
         a.onended = () => { currentAudio = null; listenAfter(); };
         a.onerror = () => { currentAudio = null; browserSpeak(text, listenAfter); };
-        a.play().catch(() => browserSpeak(text, listenAfter));
+        a.src = url;
+        a.play().catch(() => { showSoundHint(); browserSpeak(text, listenAfter); });
       }).catch(() => { if (my === speakSeq) browserSpeak(text, listenAfter); });
       return;
     }
     browserSpeak(text, listenAfter);
+  }
+
+  function showSoundHint() {
+    const st = document.querySelector('#micStatus');
+    if (st) st.innerHTML = 'Awaaz block hui — reply par <b>🔊</b> dabaayein';
   }
 
   function browserSpeak(text, listenAfter) {
@@ -108,7 +129,9 @@
   function showReply(lines, opts = {}) {
     const el = $('#reply');
     el.className = 'reply' + (opts.kind ? ' ' + opts.kind : '');
-    el.innerHTML = lines.map(l => `<p class="line">${l}</p>`).join('') + (opts.actions ? `<div class="actions">${opts.actions}</div>` : '');
+    el.innerHTML = lines.map(l => `<p class="line">${l}</p>`).join('') + `<div class="actions">${opts.actions || ''}<button class="ghost" data-replay aria-label="Dobara suno">🔊</button></div>`;
+    const rb = el.querySelector('[data-replay]');
+    if (rb) rb.addEventListener('click', () => { unlockAudio(); speak(lastTts); });
     if (opts.onAction) el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => opts.onAction(b.dataset.act)));
   }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
