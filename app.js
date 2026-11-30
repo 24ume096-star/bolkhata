@@ -436,20 +436,22 @@
       const an = audioCtx.createAnalyser(); an.fftSize = 1024; src.connect(an);
       const data = new Float32Array(an.fftSize);
       const t0 = performance.now();
-      let floor = 0.01, lastVoice = 0;
+      let floor = 0.006, lastVoice = 0;
       const tick = () => {
         if (!recorder || recorder.state !== 'recording') { src.disconnect(); return; }
         an.getFloatTimeDomainData(data);
         let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
         const rms = Math.sqrt(sum / data.length);
         const now = performance.now();
-        if (now - t0 < 300) floor = Math.max(floor, rms);         // learn background noise
-        else if (!heardSpeech) floor = floor * 0.98 + rms * 0.02;
-        const voice = rms > Math.max(0.02, floor * 2.2);
+        // Track the background level from the quietest moments only, so speech that
+        // starts right after the tap is never mistaken for background noise.
+        if (rms < floor) floor = floor * 0.7 + rms * 0.3;
+        else floor = Math.min(0.03, floor * 1.002);
+        const voice = rms > Math.max(0.012, floor * 2.5);
         if (voice) { heardSpeech = true; lastVoice = now; }
         micBtn.style.setProperty('--lvl', Math.min(1, rms * 12).toFixed(2));
         const silentFor = now - lastVoice;
-        if ((heardSpeech && silentFor > 1100) || (!heardSpeech && now - t0 > 6000) || now - t0 > 20000) { stopSarvam(); src.disconnect(); return; }
+        if ((heardSpeech && silentFor > 1200) || (!heardSpeech && now - t0 > 7000) || now - t0 > 20000) { stopSarvam(); src.disconnect(); return; }
         vadRaf = requestAnimationFrame(tick);
       };
       vadRaf = requestAnimationFrame(tick);
@@ -464,13 +466,15 @@
     micBtn.style.setProperty('--lvl', 0);
     setListening(false);
     const blob = new Blob(chunks, { type: (recorder && recorder.mimeType) || 'audio/webm' });
-    if (!heardSpeech || blob.size < 1500) { micStatus.textContent = 'Kuch suna nahi — phir se tap karein'; return; }
+    // Send anything longer than a blip. If it was only silence, Sarvam returns an empty
+    // transcript and we say so; we no longer throw recordings away on the VAD's guess.
+    if (blob.size < 3000) { micStatus.textContent = 'Kuch suna nahi — phir se tap karein'; return; }
     micStatus.textContent = 'Samajh raha hoon…';
     try {
       const text = await transcribeSarvam(blob);
       setListening(false);
       if (text && text.trim()) handle(text);
-      else micStatus.textContent = 'Kuch suna nahi — phir se tap karein';
+      else { micStatus.textContent = 'Kuch suna nahi — phir se tap karein'; showReply(['Awaaz saaf nahi aayi. Mic ke paas boliye aur phir try karein.'], { kind: 'err' }); }
     } catch (e) {
       setListening(false);
       showReply([`Sarvam se jawab nahi aaya (${esc(e.message)}). Browser mic par switch kar diya — phir se boliye.`], { kind: 'err' });
