@@ -108,3 +108,6 @@ dialog::backdrop { background: rgba(20,24,20,.45); }
 
 .key-status { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .key-status b { color: var(--ink); }
+.settings-form label, .settings-form input[type=text], .settings-form select { min-width: 0; width: 100%; max-width: 100%; }
+.settings-form select { text-overflow: ellipsis; }
+dialog { max-width: calc(100vw - 24px); }
