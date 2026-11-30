@@ -1,5 +1,7 @@
 # BolKhata — bolo, likh gaya
 
+**Live:** https://bolkhata-peach.vercel.app (open in Chrome on Android or desktop and allow the microphone)
+
 A voice-first udhaar ledger for kirana shops. You tap the mic and say something like
 *"Ramesh bhaiya ke 145 rupay likh do, 2 kilo aata aur doodh. Aur Sharma ji ne 500 jama kar diye."*
 and both entries are saved. The app reads the new balances back out loud.
