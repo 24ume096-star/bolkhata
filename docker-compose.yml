@@ -1,0 +1,20 @@
+# Start with one command:  docker compose up --build
+# Then open http://localhost:3000
+# No keys are needed. Optional keys are read from your shell or a .env file
+# (see .env.example); when missing, the app uses the browser's speech engine.
+services:
+  bolkhata:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_MODEL: ${SARVAM_MODEL:-saaras:v3}
+      SARVAM_MODE: ${SARVAM_MODE:-translit}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
+      ELEVENLABS_MODEL: ${ELEVENLABS_MODEL:-eleven_flash_v2_5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    restart: unless-stopped

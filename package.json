@@ -1,0 +1,13 @@
+{
+  "name": "bolkhata",
+  "version": "1.0.0",
+  "description": "Voice-first Hinglish udhaar ledger for kirana shopkeepers",
+  "private": true,
+  "license": "MIT",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/parser.test.js"
+  },
+  "engines": { "node": ">=18" }
+}

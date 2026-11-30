@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f3a2e" />
+  <title>BolKhata — bolo, likh gaya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2250%22 fill=%22%231f3a2e%22/%3E%3Ctext x=%2250%22 y=%2268%22 font-size=%2250%22 text-anchor=%22middle%22 fill=%22white%22%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">बोल</span>
+      <div>
+        <h1>BolKhata</h1>
+        <p id="shopName">Meri Dukaan</p>
+      </div>
+    </div>
+    <button id="settingsBtn" class="icon-btn" aria-label="Settings">⚙︎</button>
+  </header>
+
+  <section class="stats" aria-label="Aaj ka hisaab">
+    <div class="stat"><span>Aaj udhaar</span><strong id="statDebit">₹0</strong></div>
+    <div class="stat"><span>Aaj jama</span><strong id="statCredit" class="green">₹0</strong></div>
+    <div class="stat"><span>Kul baaki</span><strong id="statOutstanding" class="red">₹0</strong></div>
+  </section>
+
+  <main>
+    <section class="mic-zone">
+      <button id="micBtn" class="mic" aria-label="Tap karke boliye">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+        <span class="ring"></span>
+      </button>
+      <p id="micStatus" class="mic-status">Tap karke boliye <kbd>Space</kbd></p>
+      <p id="transcript" class="transcript" aria-live="polite"></p>
+    </section>
+
+    <section id="reply" class="reply hidden" aria-live="polite"></section>
+
+    <section class="examples" aria-label="Try examples">
+      <button class="chip" data-say="Ramesh bhaiya ke 145 rupay likh do, 2 kilo aata aur doodh. Aur Sharma ji ne 500 jama kar diye.">Ramesh ke 145 likh do… Sharma ne 500 jama</button>
+      <button class="chip" data-say="Ramesh ke 60 likh do">Ramesh ke 60 likh do</button>
+      <button class="chip" data-say="Ramesh ka kitna baaki hai">Ramesh ka kitna baaki?</button>
+      <button class="chip" data-say="Aaj ka total batao">Aaj ka total batao</button>
+      <button class="chip" data-say="Ramesh Gupta ko WhatsApp reminder bhej do">Reminder bhej do</button>
+      <button class="chip" data-say="Galat ho gaya, pichla hatao">Pichla hatao</button>
+    </section>
+
+    <form id="typeForm" class="type-form">
+      <input id="typeInput" type="text" placeholder="Ya yahan type karein…" autocomplete="off" />
+      <button type="submit">Bhejo</button>
+    </form>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="feed" role="tab">Aaj ki entries</button>
+      <button class="tab" data-tab="khate" role="tab">Khate</button>
+    </nav>
+    <section id="feed" class="list"></section>
+    <section id="khate" class="list hidden"></section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings-form">
+      <h2>Settings</h2>
+      <p id="keyStatus" class="key-status"></p>
+      <label>Dukaan ka naam <input id="setShop" type="text" /></label>
+      <label>UPI ID (reminder mein jayega) <input id="setUpi" type="text" placeholder="dukaan@upi" /></label>
+      <label>Bolne ki bhasha
+        <select id="setLang">
+          <option value="hi-IN">Hindi / Hinglish (हिंदी)</option>
+          <option value="en-IN">Indian English / Hinglish (Latin)</option>
+        </select>
+      </label>
+      <label>Sunne ka engine
+        <select id="setEngine">
+          <option value="auto">Auto (Sarvam agar server par key hai, warna browser)</option>
+          <option value="sarvam">Sarvam (best Hinglish, needs internet)</option>
+          <option value="browser">Browser (Chrome built-in)</option>
+        </select>
+      </label>
+      <label>Jawab ki awaaz
+        <select id="setVoice">
+          <option value="eleven">ElevenLabs (natural Hindi, agar server par key hai)</option>
+          <option value="browser">Browser (offline)</option>
+        </select>
+      </label>
+      <label class="check"><input id="setSpeak" type="checkbox" /> Jawab bol kar sunao</label>
+      <label class="check"><input id="setAuto" type="checkbox" /> Sawaal ke baad mic apne aap chalu</label>
+      <label class="check"><input id="setAi" type="checkbox" /> AI parsing (/api/parse, needs API key on server)</label>
+      <div class="row">
+        <button type="button" id="demoBtn">Demo data</button>
+        <button type="button" id="csvBtn">CSV export</button>
+        <button type="button" id="resetBtn" class="danger">Sab mitao</button>
+      </div>
+      <button value="close" class="primary">Save</button>
+    </form>
+  </dialog>
+
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
