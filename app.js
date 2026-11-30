@@ -366,7 +366,7 @@
   function setListening(on) {
     listening = on;
     micBtn.classList.toggle('listening', on);
-    micStatus.innerHTML = on ? 'Sun raha hoon… <small>(bolna band karte hi likh dega)</small>' : 'Tap karke boliye <kbd>Space</kbd> <span id="engineBadge" class="badge"></span>';
+    micStatus.innerHTML = on ? (engine() === 'sarvam' ? 'Sun raha hoon… <small>(bolne ke baad mic dobara dabaayein)</small>' : 'Sun raha hoon… <small>(bolna band karte hi likh dega)</small>') : 'Tap karke boliye <kbd>Space</kbd> <span id="engineBadge" class="badge"></span>';
     updateEngineBadge();
   }
 
@@ -451,7 +451,7 @@
         if (voice) { heardSpeech = true; lastVoice = now; }
         micBtn.style.setProperty('--lvl', Math.min(1, rms * 12).toFixed(2));
         const silentFor = now - lastVoice;
-        if ((heardSpeech && silentFor > 1200) || (!heardSpeech && now - t0 > 7000) || now - t0 > 20000) { stopSarvam(); src.disconnect(); return; }
+        if ((heardSpeech && silentFor > 1200) || (!heardSpeech && now - t0 > 7000) || now - t0 > 12000) { stopSarvam(); src.disconnect(); return; }
         vadRaf = requestAnimationFrame(tick);
       };
       vadRaf = requestAnimationFrame(tick);
